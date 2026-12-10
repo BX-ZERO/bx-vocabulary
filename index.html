@@ -90,6 +90,7 @@ input[type="file"], input[type="text"], input[type="number"], select {
 }
 .quota-row label { font-weight: 600; white-space: nowrap; }
 .quota-row input { width: 120px; margin: 0; }
+.quota-row select { width: auto; flex: 1; min-width: 0; margin: 0; }
 .hint { font-size: 13px; color: var(--muted); line-height: 1.55; margin-bottom: 16px; }
 .deck-list { display: flex; flex-direction: column; gap: 10px; }
 .deck-item {
@@ -178,8 +179,15 @@ input[type="file"], input[type="text"], input[type="number"], select {
     <p class="hint">有网时用词典读音。没网或读不出来时，改用 iPhone 自带的英语语音。每张卡片出现时会自动读一次，也可以再点「读」。</p>
     <p class="hint">这是复习和新词加在一起的数量。先排今天到期的复习，名额有剩才加入新词。到期复习多于学习量时，今天不加新词。点「模糊」或「不认识」的词当天还会再出现一次，不另占名额。</p>
     <div id="deck-list" class="deck-list"></div>
+    <div class="quota-row">
+      <label for="builtin-deck">内置词库</label>
+      <select id="builtin-deck">
+        <option value="雅思词汇真经_单词表.csv">雅思词汇真经</option>
+      </select>
+    </div>
     <div class="home-actions">
-      <button type="button" onclick="showImport()">导入 CSV</button>
+      <button type="button" onclick="importBuiltin()">加入所选词库</button>
+      <button type="button" class="secondary" onclick="showImport()">导入 CSV</button>
       <button type="button" class="secondary" onclick="exportBackup()">备份到文件</button>
       <button type="button" class="secondary" onclick="pickBackup()">从备份恢复</button>
       <button type="button" class="secondary" onclick="clearAll()">清空所有数据</button>
@@ -550,6 +558,112 @@ function renderDecks() {
   });
 }
 
+function cardPhonetic(card) {
+  if (getAccent() === 'us' && card.phoneticUs) return card.phoneticUs;
+  if (card.phoneticUk) return card.phoneticUk;
+  return card.phonetic || card.phoneticUs || '';
+}
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let cell = '';
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          cell += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        cell += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(cell.trim());
+      cell = '';
+    } else if (ch === '\n') {
+      row.push(cell.trim());
+      if (row.some(part => part)) rows.push(row);
+      row = [];
+      cell = '';
+    } else if (ch !== '\r') {
+      cell += ch;
+    }
+  }
+  if (cell.length || row.length) {
+    row.push(cell.trim());
+    if (row.some(part => part)) rows.push(row);
+  }
+  return rows;
+}
+function cardsFromCsv(text) {
+  const rows = parseCsv(text);
+  if (rows.length === 0) return [];
+  const header = rows[0].map(part => part.toLowerCase());
+  const hasAccentColumns = header.some(part => part.includes('英音')) && header.some(part => part.includes('美音'));
+  const start = header.some(part => part.includes('word') || part.includes('单词') || part.includes('term')) ? 1 : 0;
+  const cards = [];
+  for (let i = start; i < rows.length; i++) {
+    const parts = rows[i];
+    if (!parts[0]) continue;
+    if (hasAccentColumns) {
+      cards.push({
+        id: Date.now() + '-' + i + '-' + Math.random().toString(16).slice(2),
+        word: parts[0],
+        phoneticUk: parts[1] || '',
+        phoneticUs: parts[2] || '',
+        phonetic: parts[1] || parts[2] || '',
+        meaning: parts[3] || ''
+      });
+    } else if (parts.length >= 2) {
+      cards.push({
+        id: Date.now() + '-' + i + '-' + Math.random().toString(16).slice(2),
+        word: parts[0],
+        meaning: parts[1] || '',
+        phonetic: parts[2] || '',
+        example: parts[3] || ''
+      });
+    }
+  }
+  return cards;
+}
+function addDeck(deckName, cards) {
+  let finalName = deckName;
+  let i = 1;
+  while (data.decks[finalName]) {
+    finalName = deckName + ' (' + i + ')';
+    i++;
+  }
+  data.decks[finalName] = cards;
+  saveData();
+  return finalName;
+}
+async function importBuiltin() {
+  const select = document.getElementById('builtin-deck');
+  const file = select.value;
+  const deckName = select.options[select.selectedIndex].textContent;
+  if (data.decks[deckName] && !confirm('「' + deckName + '」已经在词库里，学习进度也还在。再加入一份新的？')) return;
+  const button = document.querySelector('.home-actions button');
+  button.disabled = true;
+  try {
+    const response = await fetch(encodeURI(file));
+    if (!response.ok) throw new Error('status ' + response.status);
+    const cards = cardsFromCsv(await response.text());
+    if (cards.length === 0) throw new Error('empty');
+    const finalName = addDeck(deckName, cards);
+    alert('已加入 ' + cards.length + ' 个单词到「' + finalName + '」');
+    showHome();
+  } catch (e) {
+    alert('读不到词表。请把 CSV 和 index.html 放在仓库的同一层，并用网址打开这个页面。');
+  } finally {
+    button.disabled = false;
+  }
+}
 function importCSV() {
   const fileInput = document.getElementById('csv-file');
   const nameInput = document.getElementById('deck-name');
@@ -560,37 +674,11 @@ function importCSV() {
   const file = fileInput.files[0];
   const reader = new FileReader();
   reader.onload = (e) => {
-    const text = e.target.result;
-    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-    if (lines.length === 0) { alert('文件为空'); return; }
-
-    let start = 0;
-    const first = lines[0].toLowerCase();
-    if (first.includes('word') || first.includes('单词') || first.includes('term')) start = 1;
-
-    const cards = [];
-    for (let i = start; i < lines.length; i++) {
-      const parts = lines[i].split(/[,，\t]/).map(p => p.trim().replace(/^"|"$/g, ''));
-      if (parts.length < 2 || !parts[0]) continue;
-      cards.push({
-        id: Date.now() + Math.random(),
-        word: parts[0],
-        meaning: parts[1] || '',
-        phonetic: parts[2] || '',
-        example: parts[3] || ''
-      });
-    }
+    const cards = cardsFromCsv(e.target.result);
     if (cards.length === 0) { alert('未解析到有效词汇'); return; }
 
-    let deckName = nameInput.value.trim() || file.name.replace(/\.[^.]+$/, '') || '导入词库';
-    let finalName = deckName;
-    let i = 1;
-    while (data.decks[finalName]) {
-      finalName = deckName + ' (' + i + ')';
-      i++;
-    }
-    data.decks[finalName] = cards;
-    saveData();
+    const deckName = nameInput.value.trim() || file.name.replace(/\.[^.]+$/, '') || '导入词库';
+    const finalName = addDeck(deckName, cards);
     alert('成功导入 ' + cards.length + ' 个单词到「' + finalName + '」');
     fileInput.value = '';
     nameInput.value = '';
@@ -656,10 +744,11 @@ function showCard() {
   document.getElementById('word-display').textContent = card.word;
   const meaningEl = document.getElementById('meaning-display');
   meaningEl.replaceChildren();
-  if (card.phonetic) {
+  const phoneticText = cardPhonetic(card);
+  if (phoneticText) {
     const phonetic = document.createElement('div');
     phonetic.className = 'phonetic';
-    phonetic.textContent = card.phonetic;
+    phonetic.textContent = phoneticText;
     meaningEl.appendChild(phonetic);
   }
   const meaning = document.createElement('div');
