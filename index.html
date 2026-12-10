@@ -149,18 +149,15 @@ input[type="file"], input[type="text"], input[type="number"], select {
 .btn-good { background: var(--success); }
 .btn-good:hover { background: #2f855a; }
 .stats { display: flex; gap: 16px; justify-content: center; margin-top: 12px; font-size: 14px; color: var(--muted); }
-.schedule-hint { text-align: center; font-size: 13px; color: var(--muted); margin-top: 12px; line-height: 1.5; min-height: 1.2em; }
 .hidden { display: none; }
 .progress { height: 6px; background: #e2e8f0; border-radius: 3px; margin: 12px 0; overflow: hidden; }
 .progress-bar { height: 100%; background: var(--accent); transition: width 0.3s; }
-#session-plan { text-align: center; margin-bottom: 0; }
 </style>
 </head>
 <body>
 <div class="container">
   <header>
     <h1>📚 间隔重复背单词</h1>
-    <p>每天设定学习量（复习 + 新词）。认识、模糊、不认识里，<strong>只有当天第一次</strong>会决定下次隔几天。</p>
   </header>
 
   <div id="home-view" class="card">
@@ -176,8 +173,6 @@ input[type="file"], input[type="text"], input[type="number"], select {
         <button type="button" id="accent-us" class="secondary" onclick="setAccent('us')">美音</button>
       </div>
     </div>
-    <p class="hint">有网时用词典读音。没网或读不出来时，改用 iPhone 自带的英语语音。每张卡片出现时会自动读一次，也可以再点「读」。</p>
-    <p class="hint">这是复习和新词加在一起的数量。先排今天到期的复习，名额有剩才加入新词。到期复习多于学习量时，今天不加新词。点「模糊」或「不认识」的词当天还会再出现一次，不另占名额。</p>
     <div id="deck-list" class="deck-list"></div>
     <div class="quota-row">
       <label for="builtin-deck">内置词库</label>
@@ -193,7 +188,6 @@ input[type="file"], input[type="text"], input[type="number"], select {
       <button type="button" class="secondary" onclick="clearAll()">清空所有数据</button>
     </div>
     <input type="file" id="backup-file" accept="application/json,.json" hidden onchange="importBackup(this)">
-    <p class="hint" style="margin-top:16px; margin-bottom:0;">用 iPhone 时，请用 Safari 打开这个网址，再点分享里的「添加到主屏幕」。不要从「文件」App 直接点开网页，否则关掉之后进度可能消失。学完用「备份到文件」存一份。</p>
   </div>
 
   <div id="import-view" class="card hidden">
@@ -213,7 +207,6 @@ input[type="file"], input[type="text"], input[type="number"], select {
       <h2 id="study-title">学习中</h2>
       <button type="button" class="secondary" onclick="endStudy()">结束</button>
     </div>
-    <p id="session-plan" class="hint"></p>
     <div class="progress"><div class="progress-bar" id="progress-bar" style="width:0%"></div></div>
     <div class="study-card" id="study-card" onclick="toggleMeaning()">
       <div class="word-row">
@@ -222,8 +215,6 @@ input[type="file"], input[type="text"], input[type="number"], select {
       </div>
       <div class="meaning" id="meaning-display"></div>
     </div>
-    <p id="schedule-hint" class="schedule-hint"></p>
-    <div class="stats" id="study-stats" hidden></div>
     <div class="buttons" id="rating-buttons" style="display:none;">
       <button type="button" class="btn-again" onclick="rate(1)">不认识</button>
       <button type="button" class="btn-hard" onclick="rate(2)">模糊</button>
@@ -723,13 +714,6 @@ function startStudy(name) {
   currentIndex = 0;
   finishedCount = 0;
   document.getElementById('study-title').textContent = name;
-  const kinds = { reviews: 0, news: 0 };
-  currentCards.forEach(card => {
-    if (isReviewCard(card)) kinds.reviews++;
-    else kinds.news++;
-  });
-  document.getElementById('session-plan').textContent =
-    '本次 ' + currentCards.length + ' 个词：复习 ' + kinds.reviews + ' · 新词 ' + kinds.news + ' · 学习量 ' + plan.quota;
   showStudy();
   showCard();
 }
@@ -762,7 +746,6 @@ function showCard() {
   }
   document.getElementById('study-card').classList.remove('show-meaning');
   document.getElementById('rating-buttons').style.display = 'none';
-  document.getElementById('schedule-hint').textContent = '先回忆释义，再点卡片。';
   document.getElementById('speak-btn').hidden = false;
   pronounce(card.word);
   const buttons = document.querySelectorAll('#rating-buttons button');
@@ -775,37 +758,6 @@ function toggleMeaning() {
   if (cardEl.classList.contains('show-meaning')) return;
   cardEl.classList.add('show-meaning');
   document.getElementById('rating-buttons').style.display = 'grid';
-  previewIntervals();
-}
-
-function previewIntervals() {
-  const card = currentCards[currentIndex];
-  if (!card) return;
-  const today = localDay();
-  const first = card.firstRatedDay !== today;
-  const buttons = document.querySelectorAll('#rating-buttons button');
-  const hint = document.getElementById('schedule-hint');
-  if (!first) {
-    buttons.forEach((btn, i) => {
-      const quality = i + 1;
-      const willRepeat = quality < 3 && (showsToday(card, today) + 1 < MAX_SHOWS);
-      btn.textContent = RATING_LABELS[i] + ' · ' + (willRepeat ? '今天再记' : '今天结束');
-    });
-    hint.textContent = '今天已经定过隔几天，这次只决定过几个词再出现，不改之后的到期日。';
-    return;
-  }
-  try {
-    buttons.forEach((btn, i) => {
-      const quality = i + 1;
-      const dueMs = forecastDue(card, quality);
-      const day = dueMs == null ? '' : (quality === 1 ? '明天' : visibleDayLabel(dueMs));
-      const label = day && day !== '明天' ? ' · ' + day : '';
-      btn.textContent = RATING_LABELS[i] + label;
-    });
-    hint.textContent = '';
-  } catch (e) {
-    hint.textContent = '';
-  }
 }
 
 function writeBack(updated) {
