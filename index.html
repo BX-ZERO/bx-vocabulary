@@ -146,8 +146,8 @@ input[type="file"], input[type="text"], input[type="number"], select {
 .btn-again:hover { background: #c53030; }
 .btn-hard { background: var(--hard); }
 .btn-hard:hover { background: #c05621; }
-.btn-good { background: var(--good); }
-.btn-good:hover { background: #2b6cb0; }
+.btn-good { background: var(--success); }
+.btn-good:hover { background: #2f855a; }
 .stats { display: flex; gap: 16px; justify-content: center; margin-top: 12px; font-size: 14px; color: var(--muted); }
 .schedule-hint { text-align: center; font-size: 13px; color: var(--muted); margin-top: 12px; line-height: 1.5; min-height: 1.2em; }
 .hidden { display: none; }
@@ -223,7 +223,7 @@ input[type="file"], input[type="text"], input[type="number"], select {
       <div class="meaning" id="meaning-display"></div>
     </div>
     <p id="schedule-hint" class="schedule-hint"></p>
-    <div class="stats" id="study-stats"></div>
+    <div class="stats" id="study-stats" hidden></div>
     <div class="buttons" id="rating-buttons" style="display:none;">
       <button type="button" class="btn-again" onclick="rate(1)">不认识</button>
       <button type="button" class="btn-hard" onclick="rate(2)">模糊</button>
@@ -798,12 +798,13 @@ function previewIntervals() {
     buttons.forEach((btn, i) => {
       const quality = i + 1;
       const dueMs = forecastDue(card, quality);
-      const label = dueMs == null ? '' : ' · ' + (quality === 1 ? '明天' : visibleDayLabel(dueMs));
+      const day = dueMs == null ? '' : (quality === 1 ? '明天' : visibleDayLabel(dueMs));
+      const label = day && day !== '明天' ? ' · ' + day : '';
       btn.textContent = RATING_LABELS[i] + label;
     });
-    hint.textContent = '只有这次会改变下次隔几天。模糊、不认识今天还会再出现一次。';
+    hint.textContent = '';
   } catch (e) {
-    hint.textContent = '只有这次会改变下次隔几天。模糊、不认识今天还会再出现一次。';
+    hint.textContent = '';
   }
 }
 
@@ -883,8 +884,6 @@ function updateProgress() {
   const total = finishedCount + left;
   const pct = total ? Math.round((finishedCount / total) * 100) : 0;
   document.getElementById('progress-bar').style.width = pct + '%';
-  document.getElementById('study-stats').textContent =
-    '已完成 ' + finishedCount + ' · 还剩 ' + left + ' 次出现 · 学习量 ' + getQuota();
 }
 
 function endStudy() {
