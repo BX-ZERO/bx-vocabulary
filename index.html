@@ -366,6 +366,7 @@
           <label for="builtin-deck">内置词库</label>
           <select id="builtin-deck">
             <option value="雅思词汇真经_单词表.csv">雅思词汇真经</option>
+            <option value="新标日初级_单词表.csv">新标日初级</option>
           </select>
         </div>
         <div class="home-actions">
@@ -396,7 +397,7 @@
         <h2>导入词汇表</h2>
         <p class="hint">
           CSV
-          格式：第一列单词，第二列释义（可选第三列音标，第四列例句）。支持带表头或无表头。<br />
+          格式：第一列单词，第二列释义（可选第三列音标，第四列例句）。支持带表头或无表头。带「假名」列的表按日语导入。<br />
           示例：<code>abandon,放弃</code> 或
           <code>abandon,放弃,/əˈbændən/,He abandoned the plan.</code>
         </p>
@@ -699,15 +700,22 @@
       }
 
       let pronounceToken = 0;
-      function speakFallback(text) {
+      function speakFallback(text, lang) {
         if (!window.speechSynthesis) return;
         const utter = new SpeechSynthesisUtterance(text);
-        const prefer = getAccent() === "uk" ? "en-GB" : "en-US";
+        const japanese = lang === "ja";
+        const prefer = japanese
+          ? "ja-JP"
+          : getAccent() === "uk"
+            ? "en-GB"
+            : "en-US";
+        const prefix = japanese ? "ja" : "en";
         const voices = window.speechSynthesis.getVoices();
         const voice =
           voices.find((item) => item.lang === prefer) ||
           voices.find(
-            (item) => item.lang && item.lang.toLowerCase().startsWith("en"),
+            (item) =>
+              item.lang && item.lang.toLowerCase().startsWith(prefix),
           );
         if (voice) utter.voice = voice;
         utter.lang = prefer;
@@ -715,32 +723,34 @@
         window.speechSynthesis.cancel();
         window.speechSynthesis.speak(utter);
       }
-      function pronounce(word) {
+      function pronounce(word, lang) {
         const text = (word || "").trim();
         if (!text) return;
         const token = ++pronounceToken;
         if (window.speechSynthesis) window.speechSynthesis.cancel();
         const audio = document.getElementById("pronounce-audio");
         audio.pause();
-        const type = getAccent() === "uk" ? 1 : 2;
         audio.onerror = () => {
-          if (token === pronounceToken) speakFallback(text);
+          if (token === pronounceToken) speakFallback(text, lang);
         };
+        const query =
+          lang === "ja"
+            ? "&le=jap"
+            : "&type=" + (getAccent() === "uk" ? 1 : 2);
         audio.src =
           "https://dict.youdao.com/dictvoice?audio=" +
           encodeURIComponent(text) +
-          "&type=" +
-          type;
+          query;
         const played = audio.play();
         if (played && typeof played.catch === "function") {
           played.catch(() => {
-            if (token === pronounceToken) speakFallback(text);
+            if (token === pronounceToken) speakFallback(text, lang);
           });
         }
       }
       function pronounceCurrent() {
         const card = currentCards[currentIndex];
-        if (card) pronounce(card.word);
+        if (card) pronounce(card.reading || card.word, card.lang);
       }
       function stopPronounce() {
         pronounceToken++;
@@ -902,10 +912,16 @@
         }
         return rows;
       }
+      function cardId(i) {
+        return Date.now() + "-" + i + "-" + Math.random().toString(16).slice(2);
+      }
       function cardsFromCsv(text) {
-        const rows = parseCsv(text);
+        const rows = parseCsv(text.replace(/^\uFEFF/, ""));
         if (rows.length === 0) return [];
         const header = rows[0].map((part) => part.toLowerCase());
+        const col = (name) => header.findIndex((part) => part.includes(name));
+        const kanaCol = col("假名");
+        const isJapanese = kanaCol !== -1 && col("释义") !== -1;
         const hasAccentColumns =
           header.some((part) => part.includes("英音")) &&
           header.some((part) => part.includes("美音"));
@@ -913,36 +929,43 @@
           (part) =>
             part.includes("word") ||
             part.includes("单词") ||
-            part.includes("term"),
+            part.includes("term") ||
+            part.includes("假名"),
         )
           ? 1
           : 0;
         const cards = [];
         for (let i = start; i < rows.length; i++) {
           const parts = rows[i];
-          if (!parts[0]) continue;
-          if (hasAccentColumns) {
+          if (isJapanese) {
+            const rawWord = (parts[col("单词")] || "").trim();
+            const kana = (parts[kanaCol] || "").trim();
+            const placeholder = /^[~～]/.test(rawWord);
+            const word = placeholder ? kana : rawWord;
+            if (!word) continue;
+            const pos = (parts[col("词性")] || "").trim();
+            const gloss = (parts[col("释义")] || "").trim();
             cards.push({
-              id:
-                Date.now() +
-                "-" +
-                i +
-                "-" +
-                Math.random().toString(16).slice(2),
+              id: cardId(i),
+              word: word,
+              reading: kana || word,
+              lang: "ja",
+              phonetic: kana && kana !== word ? kana : "",
+              meaning: [pos, gloss].filter(Boolean).join(" "),
+            });
+          } else if (hasAccentColumns) {
+            if (!parts[0]) continue;
+            cards.push({
+              id: cardId(i),
               word: parts[0],
               phoneticUk: parts[1] || "",
               phoneticUs: parts[2] || "",
               phonetic: parts[1] || parts[2] || "",
               meaning: parts[3] || "",
             });
-          } else if (parts.length >= 2) {
+          } else if (parts.length >= 2 && parts[0]) {
             cards.push({
-              id:
-                Date.now() +
-                "-" +
-                i +
-                "-" +
-                Math.random().toString(16).slice(2),
+              id: cardId(i),
               word: parts[0],
               meaning: parts[1] || "",
               phonetic: parts[2] || "",
@@ -1092,7 +1115,7 @@
         document.getElementById("study-card").classList.remove("show-meaning");
         document.getElementById("rating-buttons").style.display = "none";
         document.getElementById("speak-btn").hidden = false;
-        pronounce(card.word);
+        pronounce(card.reading || card.word, card.lang);
         const buttons = document.querySelectorAll("#rating-buttons button");
         buttons.forEach((btn, i) => {
           btn.textContent = RATING_LABELS[i];
