@@ -1,906 +1,1276 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="背单词">
-<meta name="theme-color" content="#f5f7fa">
-<title>墨墨风格背单词 - FSRS 间隔重复</title>
-<style>
-:root {
-  --bg: #f5f7fa;
-  --card: #ffffff;
-  --primary: #2c7a7b;
-  --accent: #38b2ac;
-  --text: #2d3748;
-  --muted: #718096;
-  --danger: #e53e3e;
-  --success: #38a169;
-  --hard: #dd6b20;
-  --good: #3182ce;
-  --easy: #38a169;
-}
-* { box-sizing: border-box; margin: 0; padding: 0; }
-html { height: 100%; }
-body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
-  background: var(--bg);
-  color: var(--text);
-  min-height: 100vh;
-  min-height: 100dvh;
-  padding:
-    max(16px, env(safe-area-inset-top))
-    max(16px, env(safe-area-inset-right))
-    max(16px, env(safe-area-inset-bottom))
-    max(16px, env(safe-area-inset-left));
-  -webkit-text-size-adjust: 100%;
-}
-body.is-studying header { display: none; }
-.container { max-width: 800px; margin: 0 auto; }
-header {
-  text-align: center;
-  margin-bottom: 20px;
-}
-header h1 { color: var(--primary); font-size: 28px; }
-header p { color: var(--muted); margin-top: 8px; line-height: 1.5; }
-.card {
-  background: var(--card);
-  border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
-  padding: 24px;
-  margin-bottom: 20px;
-}
-h2 { font-size: 18px; margin-bottom: 16px; color: var(--primary); }
-button, .btn {
-  background: var(--primary);
-  color: white;
-  border: none;
-  padding: 12px 16px;
-  border-radius: 10px;
-  cursor: pointer;
-  font-size: 16px;
-  line-height: 1.25;
-  min-height: 44px;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  transition: background 0.2s;
-}
-button:hover, .btn:hover { background: #234e52; }
-button.secondary { background: #e2e8f0; color: var(--text); }
-button.secondary:hover { background: #cbd5e0; }
-button:disabled { opacity: 0.45; cursor: not-allowed; }
-button:disabled:hover { background: var(--primary); }
-button.secondary:disabled:hover { background: #e2e8f0; }
-input[type="file"], input[type="text"], input[type="number"], select {
-  width: 100%;
-  padding: 12px;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  margin-bottom: 12px;
-  font-size: 16px;
-}
-.quota-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-.quota-row label { font-weight: 600; white-space: nowrap; }
-.quota-row input { width: 120px; margin: 0; }
-.quota-row select { width: auto; flex: 1; min-width: 0; margin: 0; }
-.hint { font-size: 13px; color: var(--muted); line-height: 1.55; margin-bottom: 16px; }
-.deck-list { display: flex; flex-direction: column; gap: 10px; }
-.deck-item {
-  display: flex; justify-content: space-between; align-items: center;
-  gap: 10px; flex-wrap: wrap;
-  padding: 12px; background: #edf2f7; border-radius: 8px;
-}
-.deck-sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
-.deck-item .secondary { margin-left: 6px; }
-.empty-hint { color: var(--muted); text-align: center; padding: 20px; }
-#study-view {
-  min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 32px);
-  display: flex;
-  flex-direction: column;
-}
-#study-view.hidden { display: none; }
-.study-card {
-  text-align: center;
-  flex: 1;
-  min-height: 180px;
-  display: flex; flex-direction: column; justify-content: center;
-  font-size: 28px; font-weight: 500;
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  user-select: none;
-  -webkit-user-select: none;
-}
-.word-row { display: flex; align-items: center; justify-content: center; gap: 10px; }
-#word-display { font-size: clamp(28px, 9vw, 40px); word-break: break-word; padding: 0 8px; }
-.speak-btn { flex: 0 0 auto; min-width: 44px; min-height: 44px; padding: 8px 12px; border-radius: 999px; }
-.accent-switch { display: flex; gap: 8px; }
-.accent-switch button { min-width: 72px; }
-.accent-switch button.active { background: var(--primary); color: white; }
-.study-card .meaning { font-size: 20px; color: var(--muted); margin-top: 16px; display: none; }
-.study-card.show-meaning .meaning { display: block; }
-.phonetic { font-size: 16px; color: #718096; }
-.example { font-size: 15px; margin-top: 8px; font-style: italic; color: var(--text); }
-.buttons {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 8px;
-  margin-top: 12px;
-  position: sticky;
-  bottom: 0;
-  background: var(--card);
-  padding-top: 8px;
-}
-.buttons button { white-space: normal; min-height: 56px; padding: 8px 4px; }
-.home-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
-.home-actions button { flex: 1 1 140px; }
-.btn-again { background: var(--danger); }
-.btn-again:hover { background: #c53030; }
-.btn-hard { background: var(--hard); }
-.btn-hard:hover { background: #c05621; }
-.btn-good { background: var(--success); }
-.btn-good:hover { background: #2f855a; }
-.stats { display: flex; gap: 16px; justify-content: center; margin-top: 12px; font-size: 14px; color: var(--muted); }
-.hidden { display: none; }
-.progress { height: 6px; background: #e2e8f0; border-radius: 3px; margin: 12px 0; overflow: hidden; }
-.progress-bar { height: 100%; background: var(--accent); transition: width 0.3s; }
-</style>
-</head>
-<body>
-<div class="container">
-  <header>
-    <h1>📚 间隔重复背单词</h1>
-  </header>
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="背单词" />
+    <meta name="theme-color" content="#f5f7fa" />
+    <title>📚背单词</title>
+    <style>
+      :root {
+        --bg: #f5f7fa;
+        --card: #ffffff;
+        --primary: #2c7a7b;
+        --accent: #38b2ac;
+        --text: #2d3748;
+        --muted: #718096;
+        --danger: #e53e3e;
+        --success: #38a169;
+        --hard: #dd6b20;
+        --good: #3182ce;
+        --easy: #38a169;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      html {
+        height: 100%;
+      }
+      body {
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC",
+          "Microsoft YaHei", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+        min-height: 100dvh;
+        padding: max(16px, env(safe-area-inset-top))
+          max(16px, env(safe-area-inset-right))
+          max(16px, env(safe-area-inset-bottom))
+          max(16px, env(safe-area-inset-left));
+        -webkit-text-size-adjust: 100%;
+      }
+      body.is-studying header {
+        display: none;
+      }
+      .container {
+        max-width: 800px;
+        margin: 0 auto;
+      }
+      header {
+        text-align: center;
+        margin-bottom: 20px;
+      }
+      header h1 {
+        color: var(--primary);
+        font-size: 28px;
+      }
+      header p {
+        color: var(--muted);
+        margin-top: 8px;
+        line-height: 1.5;
+      }
+      .card {
+        background: var(--card);
+        border-radius: 12px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        padding: 24px;
+        margin-bottom: 20px;
+      }
+      h2 {
+        font-size: 18px;
+        margin-bottom: 16px;
+        color: var(--primary);
+      }
+      button,
+      .btn {
+        background: var(--primary);
+        color: white;
+        border: none;
+        padding: 12px 16px;
+        border-radius: 10px;
+        cursor: pointer;
+        font-size: 16px;
+        line-height: 1.25;
+        min-height: 44px;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+        transition: background 0.2s;
+      }
+      button:hover,
+      .btn:hover {
+        background: #234e52;
+      }
+      button.secondary {
+        background: #e2e8f0;
+        color: var(--text);
+      }
+      button.secondary:hover {
+        background: #cbd5e0;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      button:disabled:hover {
+        background: var(--primary);
+      }
+      button.secondary:disabled:hover {
+        background: #e2e8f0;
+      }
+      input[type="file"],
+      input[type="text"],
+      input[type="number"],
+      select {
+        width: 100%;
+        padding: 12px;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        margin-bottom: 12px;
+        font-size: 16px;
+      }
+      .quota-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 8px;
+      }
+      .quota-row label {
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .quota-row input {
+        width: 120px;
+        margin: 0;
+      }
+      .quota-row select {
+        width: auto;
+        flex: 1;
+        min-width: 0;
+        margin: 0;
+      }
+      .hint {
+        font-size: 13px;
+        color: var(--muted);
+        line-height: 1.55;
+        margin-bottom: 16px;
+      }
+      .deck-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .deck-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        padding: 12px;
+        background: #edf2f7;
+        border-radius: 8px;
+      }
+      .deck-sub {
+        font-size: 13px;
+        color: var(--muted);
+        margin-top: 4px;
+      }
+      .deck-item .secondary {
+        margin-left: 6px;
+      }
+      .empty-hint {
+        color: var(--muted);
+        text-align: center;
+        padding: 20px;
+      }
+      #study-view {
+        min-height: calc(
+          100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 32px
+        );
+        display: flex;
+        flex-direction: column;
+      }
+      #study-view.hidden {
+        display: none;
+      }
+      .study-card {
+        text-align: center;
+        flex: 1;
+        min-height: 180px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        font-size: 28px;
+        font-weight: 500;
+        cursor: pointer;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .word-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+      }
+      #word-display {
+        font-size: clamp(28px, 9vw, 40px);
+        word-break: break-word;
+        padding: 0 8px;
+      }
+      .speak-btn {
+        flex: 0 0 auto;
+        min-width: 44px;
+        min-height: 44px;
+        padding: 8px 12px;
+        border-radius: 999px;
+      }
+      .accent-switch {
+        display: flex;
+        gap: 8px;
+      }
+      .accent-switch button {
+        min-width: 72px;
+      }
+      .accent-switch button.active {
+        background: var(--primary);
+        color: white;
+      }
+      .study-card .meaning {
+        font-size: 20px;
+        color: var(--muted);
+        margin-top: 16px;
+        display: none;
+      }
+      .study-card.show-meaning .meaning {
+        display: block;
+      }
+      .phonetic {
+        font-size: 16px;
+        color: #718096;
+      }
+      .example {
+        font-size: 15px;
+        margin-top: 8px;
+        font-style: italic;
+        color: var(--text);
+      }
+      .buttons {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 8px;
+        margin-top: 12px;
+        position: sticky;
+        bottom: 0;
+        background: var(--card);
+        padding-top: 8px;
+      }
+      .buttons button {
+        white-space: normal;
+        min-height: 56px;
+        padding: 8px 4px;
+      }
+      .home-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 20px;
+      }
+      .home-actions button {
+        flex: 1 1 140px;
+      }
+      .btn-again {
+        background: var(--danger);
+      }
+      .btn-again:hover {
+        background: #c53030;
+      }
+      .btn-hard {
+        background: var(--hard);
+      }
+      .btn-hard:hover {
+        background: #c05621;
+      }
+      .btn-good {
+        background: var(--success);
+      }
+      .btn-good:hover {
+        background: #2f855a;
+      }
+      .stats {
+        display: flex;
+        gap: 16px;
+        justify-content: center;
+        margin-top: 12px;
+        font-size: 14px;
+        color: var(--muted);
+      }
+      .hidden {
+        display: none;
+      }
+      .progress {
+        height: 6px;
+        background: #e2e8f0;
+        border-radius: 3px;
+        margin: 12px 0;
+        overflow: hidden;
+      }
+      .progress-bar {
+        height: 100%;
+        background: var(--accent);
+        transition: width 0.3s;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>📚 背单词</h1>
+      </header>
 
-  <div id="home-view" class="card">
-    <h2>我的词库</h2>
-    <div class="quota-row">
-      <label for="daily-quota">每日学习量</label>
-      <input type="number" id="daily-quota" min="1" max="300" step="1" inputmode="numeric">
-    </div>
-    <div class="quota-row">
-      <span>发音</span>
-      <div class="accent-switch">
-        <button type="button" id="accent-uk" class="secondary" onclick="setAccent('uk')">英音</button>
-        <button type="button" id="accent-us" class="secondary" onclick="setAccent('us')">美音</button>
+      <div id="home-view" class="card">
+        <h2>我的词库</h2>
+        <div class="quota-row">
+          <label for="daily-quota">每日学习量</label>
+          <input
+            type="number"
+            id="daily-quota"
+            min="1"
+            max="300"
+            step="1"
+            inputmode="numeric"
+          />
+        </div>
+        <div class="quota-row">
+          <span>发音</span>
+          <div class="accent-switch">
+            <button
+              type="button"
+              id="accent-uk"
+              class="secondary"
+              onclick="setAccent('uk')"
+            >
+              英音
+            </button>
+            <button
+              type="button"
+              id="accent-us"
+              class="secondary"
+              onclick="setAccent('us')"
+            >
+              美音
+            </button>
+          </div>
+        </div>
+        <div id="deck-list" class="deck-list"></div>
+        <div class="quota-row">
+          <label for="builtin-deck">内置词库</label>
+          <select id="builtin-deck">
+            <option value="雅思词汇真经_单词表.csv">雅思词汇真经</option>
+          </select>
+        </div>
+        <div class="home-actions">
+          <button type="button" onclick="importBuiltin()">加入所选词库</button>
+          <button type="button" class="secondary" onclick="showImport()">
+            导入 CSV
+          </button>
+          <button type="button" class="secondary" onclick="exportBackup()">
+            备份到文件
+          </button>
+          <button type="button" class="secondary" onclick="pickBackup()">
+            从备份恢复
+          </button>
+          <button type="button" class="secondary" onclick="clearAll()">
+            清空所有数据
+          </button>
+        </div>
+        <input
+          type="file"
+          id="backup-file"
+          accept="application/json,.json"
+          hidden
+          onchange="importBackup(this)"
+        />
+      </div>
+
+      <div id="import-view" class="card hidden">
+        <h2>导入词汇表</h2>
+        <p class="hint">
+          CSV
+          格式：第一列单词，第二列释义（可选第三列音标，第四列例句）。支持带表头或无表头。<br />
+          示例：<code>abandon,放弃</code> 或
+          <code>abandon,放弃,/əˈbændən/,He abandoned the plan.</code>
+        </p>
+        <input type="file" id="csv-file" accept=".csv,.txt" />
+        <input type="text" id="deck-name" placeholder="词库名称（可选）" />
+        <button type="button" onclick="importCSV()">导入</button>
+        <button
+          type="button"
+          class="secondary"
+          onclick="showHome()"
+          style="margin-left: 10px"
+        >
+          取消
+        </button>
+      </div>
+
+      <div id="study-view" class="card hidden">
+        <div
+          style="
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+          "
+        >
+          <h2 id="study-title">学习中</h2>
+          <button type="button" class="secondary" onclick="endStudy()">
+            结束
+          </button>
+        </div>
+        <div class="progress">
+          <div class="progress-bar" id="progress-bar" style="width: 0%"></div>
+        </div>
+        <div class="study-card" id="study-card" onclick="toggleMeaning()">
+          <div class="word-row">
+            <div id="word-display">点击开始</div>
+            <button
+              type="button"
+              id="speak-btn"
+              class="speak-btn secondary"
+              onclick="
+                event.stopPropagation();
+                pronounceCurrent();
+              "
+              aria-label="朗读"
+            >
+              读
+            </button>
+          </div>
+          <div class="meaning" id="meaning-display"></div>
+        </div>
+        <div class="buttons" id="rating-buttons" style="display: none">
+          <button type="button" class="btn-again" onclick="rate(1)">
+            不认识
+          </button>
+          <button type="button" class="btn-hard" onclick="rate(2)">模糊</button>
+          <button type="button" class="btn-good" onclick="rate(3)">认识</button>
+        </div>
       </div>
     </div>
-    <div id="deck-list" class="deck-list"></div>
-    <div class="quota-row">
-      <label for="builtin-deck">内置词库</label>
-      <select id="builtin-deck">
-        <option value="雅思词汇真经_单词表.csv">雅思词汇真经</option>
-      </select>
-    </div>
-    <div class="home-actions">
-      <button type="button" onclick="importBuiltin()">加入所选词库</button>
-      <button type="button" class="secondary" onclick="showImport()">导入 CSV</button>
-      <button type="button" class="secondary" onclick="exportBackup()">备份到文件</button>
-      <button type="button" class="secondary" onclick="pickBackup()">从备份恢复</button>
-      <button type="button" class="secondary" onclick="clearAll()">清空所有数据</button>
-    </div>
-    <input type="file" id="backup-file" accept="application/json,.json" hidden onchange="importBackup(this)">
-  </div>
+    <audio id="pronounce-audio" playsinline preload="none"></audio>
 
-  <div id="import-view" class="card hidden">
-    <h2>导入词汇表</h2>
-    <p class="hint">
-      CSV 格式：第一列单词，第二列释义（可选第三列音标，第四列例句）。支持带表头或无表头。<br>
-      示例：<code>abandon,放弃</code> 或 <code>abandon,放弃,/əˈbændən/,He abandoned the plan.</code>
-    </p>
-    <input type="file" id="csv-file" accept=".csv,.txt">
-    <input type="text" id="deck-name" placeholder="词库名称（可选）">
-    <button type="button" onclick="importCSV()">导入</button>
-    <button type="button" class="secondary" onclick="showHome()" style="margin-left:10px;">取消</button>
-  </div>
+    <script src="https://cdn.jsdelivr.net/npm/ts-fsrs@5.4.1/dist/index.umd.js"></script>
+    <script>
+      const STORAGE_KEY = "momo-vocab-app-fsrs-v1";
+      const MAX_SHOWS = 4;
+      const REQUEUE_GAP = 3;
+      const RATING_LABELS = ["不认识", "模糊", "认识"];
 
-  <div id="study-view" class="card hidden">
-    <div style="display:flex; justify-content:space-between; align-items:center;">
-      <h2 id="study-title">学习中</h2>
-      <button type="button" class="secondary" onclick="endStudy()">结束</button>
-    </div>
-    <div class="progress"><div class="progress-bar" id="progress-bar" style="width:0%"></div></div>
-    <div class="study-card" id="study-card" onclick="toggleMeaning()">
-      <div class="word-row">
-        <div id="word-display">点击开始</div>
-        <button type="button" id="speak-btn" class="speak-btn secondary" onclick="event.stopPropagation(); pronounceCurrent();" aria-label="朗读">读</button>
-      </div>
-      <div class="meaning" id="meaning-display"></div>
-    </div>
-    <div class="buttons" id="rating-buttons" style="display:none;">
-      <button type="button" class="btn-again" onclick="rate(1)">不认识</button>
-      <button type="button" class="btn-hard" onclick="rate(2)">模糊</button>
-      <button type="button" class="btn-good" onclick="rate(3)">认识</button>
-    </div>
-  </div>
-</div>
-<audio id="pronounce-audio" playsinline preload="none"></audio>
+      let data = loadData();
+      const { createEmptyCard, fsrs } = window.FSRS;
+      const scheduler = fsrs();
 
-<script src="https://cdn.jsdelivr.net/npm/ts-fsrs@5.4.1/dist/index.umd.js"></script>
-<script>
-const STORAGE_KEY = 'momo-vocab-app-fsrs-v1';
-const MAX_SHOWS = 4;
-const REQUEUE_GAP = 3;
-const RATING_LABELS = ['不认识', '模糊', '认识'];
+      let currentDeck = null;
+      let currentCards = [];
+      let currentIndex = 0;
+      let finishedCount = 0;
 
-let data = loadData();
-const { createEmptyCard, fsrs } = window.FSRS;
-const scheduler = fsrs();
+      function loadData() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          const parsed = raw ? JSON.parse(raw) : { decks: {} };
+          if (!parsed.decks || typeof parsed.decks !== "object")
+            parsed.decks = {};
+          if (!parsed.settings || typeof parsed.settings !== "object")
+            parsed.settings = {};
+          if (parsed.settings.dailyQuota == null)
+            parsed.settings.dailyQuota = 20;
+          if (
+            parsed.settings.accent !== "us" &&
+            parsed.settings.accent !== "uk"
+          )
+            parsed.settings.accent = "uk";
+          return parsed;
+        } catch {
+          return { decks: {}, settings: { dailyQuota: 20, accent: "uk" } };
+        }
+      }
+      function saveData() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      }
+      function getQuota() {
+        const n = data.settings && data.settings.dailyQuota;
+        if (typeof n === "number" && n >= 1)
+          return Math.min(300, Math.floor(n));
+        return 20;
+      }
+      function onQuotaChange() {
+        const input = document.getElementById("daily-quota");
+        let n = parseInt(input.value, 10);
+        if (!Number.isFinite(n)) n = getQuota();
+        n = Math.min(300, Math.max(1, n));
+        input.value = String(n);
+        data.settings.dailyQuota = n;
+        saveData();
+        renderDecks();
+      }
+      function syncQuotaInput() {
+        const input = document.getElementById("daily-quota");
+        if (document.activeElement !== input) input.value = String(getQuota());
+      }
+      function getAccent() {
+        return data.settings && data.settings.accent === "us" ? "us" : "uk";
+      }
+      function setAccent(accent) {
+        data.settings.accent = accent === "us" ? "us" : "uk";
+        saveData();
+        syncAccentButtons();
+      }
+      function syncAccentButtons() {
+        const accent = getAccent();
+        document
+          .getElementById("accent-uk")
+          .classList.toggle("active", accent === "uk");
+        document
+          .getElementById("accent-us")
+          .classList.toggle("active", accent === "us");
+      }
+      function clearAll() {
+        if (
+          !confirm("确定清空所有词库和学习记录？每日学习量和发音设置会保留。")
+        )
+          return;
+        const quota = getQuota();
+        const accent = getAccent();
+        data = { decks: {}, settings: { dailyQuota: quota, accent: accent } };
+        saveData();
+        renderDecks();
+      }
 
-let currentDeck = null;
-let currentCards = [];
-let currentIndex = 0;
-let finishedCount = 0;
+      function localDay(ts = Date.now()) {
+        const d = new Date(ts);
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return d.getFullYear() + "-" + m + "-" + day;
+      }
+      function startOfLocalDay(ts) {
+        const d = new Date(ts);
+        d.setHours(0, 0, 0, 0);
+        return d.getTime();
+      }
+      function startOfNextLocalDay(ts = Date.now()) {
+        const d = new Date(ts);
+        d.setHours(24, 0, 0, 0);
+        return d.getTime();
+      }
+      function dayLabel(dueMs, nowMs = Date.now()) {
+        const dueDay = localDay(dueMs);
+        if (dueDay === localDay(nowMs)) return "今天";
+        if (dueDay === localDay(startOfNextLocalDay(nowMs))) return "明天";
+        const days = Math.round(
+          (startOfLocalDay(dueMs) - startOfLocalDay(nowMs)) / 86400000,
+        );
+        return Math.max(days, 1) + "天";
+      }
+      // 当天剩余时间里不再因为到期把这个词插回队列，所以不足一天也显示成「明天」。
+      function visibleDayLabel(dueMs, nowMs = Date.now()) {
+        if (dueMs < startOfNextLocalDay(nowMs)) return "明天";
+        return dayLabel(dueMs, nowMs);
+      }
 
-function loadData() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : { decks: {} };
-    if (!parsed.decks || typeof parsed.decks !== 'object') parsed.decks = {};
-    if (!parsed.settings || typeof parsed.settings !== 'object') parsed.settings = {};
-    if (parsed.settings.dailyQuota == null) parsed.settings.dailyQuota = 20;
-    if (parsed.settings.accent !== 'us' && parsed.settings.accent !== 'uk') parsed.settings.accent = 'uk';
-    return parsed;
-  } catch {
-    return { decks: {}, settings: { dailyQuota: 20, accent: 'uk' } };
-  }
-}
-function saveData() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-}
-function getQuota() {
-  const n = data.settings && data.settings.dailyQuota;
-  if (typeof n === 'number' && n >= 1) return Math.min(300, Math.floor(n));
-  return 20;
-}
-function onQuotaChange() {
-  const input = document.getElementById('daily-quota');
-  let n = parseInt(input.value, 10);
-  if (!Number.isFinite(n)) n = getQuota();
-  n = Math.min(300, Math.max(1, n));
-  input.value = String(n);
-  data.settings.dailyQuota = n;
-  saveData();
-  renderDecks();
-}
-function syncQuotaInput() {
-  const input = document.getElementById('daily-quota');
-  if (document.activeElement !== input) input.value = String(getQuota());
-}
-function getAccent() {
-  return data.settings && data.settings.accent === 'us' ? 'us' : 'uk';
-}
-function setAccent(accent) {
-  data.settings.accent = accent === 'us' ? 'us' : 'uk';
-  saveData();
-  syncAccentButtons();
-}
-function syncAccentButtons() {
-  const accent = getAccent();
-  document.getElementById('accent-uk').classList.toggle('active', accent === 'uk');
-  document.getElementById('accent-us').classList.toggle('active', accent === 'us');
-}
-function clearAll() {
-  if (!confirm('确定清空所有词库和学习记录？每日学习量和发音设置会保留。')) return;
-  const quota = getQuota();
-  const accent = getAccent();
-  data = { decks: {}, settings: { dailyQuota: quota, accent: accent } };
-  saveData();
-  renderDecks();
-}
+      function isNewCard(card) {
+        return card.state === undefined || card.state === null;
+      }
+      function isReviewCard(card) {
+        return !isNewCard(card);
+      }
+      function doneToday(card, today) {
+        return (
+          card.scheduledToday === today &&
+          card.firstRatedDay === today &&
+          !(card.againLeft > 0)
+        );
+      }
+      function showsToday(card, today = localDay()) {
+        if (card.showDay !== today) return 0;
+        return card.todayShows || 0;
+      }
+      function planToday(deck) {
+        const today = localDay();
+        const quota = getQuota();
+        const committed = deck.filter((c) => c.scheduledToday === today);
+        const unfinished = committed.filter((c) => !doneToday(c, today));
+        const slots = Math.max(0, quota - committed.length);
+        const dueReviews = deck
+          .filter(
+            (c) =>
+              c.scheduledToday !== today &&
+              isReviewCard(c) &&
+              typeof c.due === "number" &&
+              c.due <= Date.now(),
+          )
+          .sort((a, b) => a.due - b.due);
+        const fresh = deck.filter(
+          (c) => c.scheduledToday !== today && isNewCard(c),
+        );
+        const addReviews = dueReviews.slice(0, slots);
+        const addNew = fresh.slice(0, Math.max(0, slots - addReviews.length));
+        return {
+          today,
+          quota,
+          committed,
+          unfinished,
+          dueReviews,
+          fresh,
+          addReviews,
+          addNew,
+          slots,
+        };
+      }
 
-function localDay(ts = Date.now()) {
-  const d = new Date(ts);
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return d.getFullYear() + '-' + m + '-' + day;
-}
-function startOfLocalDay(ts) {
-  const d = new Date(ts);
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
-}
-function startOfNextLocalDay(ts = Date.now()) {
-  const d = new Date(ts);
-  d.setHours(24, 0, 0, 0);
-  return d.getTime();
-}
-function dayLabel(dueMs, nowMs = Date.now()) {
-  const dueDay = localDay(dueMs);
-  if (dueDay === localDay(nowMs)) return '今天';
-  if (dueDay === localDay(startOfNextLocalDay(nowMs))) return '明天';
-  const days = Math.round((startOfLocalDay(dueMs) - startOfLocalDay(nowMs)) / 86400000);
-  return Math.max(days, 1) + '天';
-}
-// 当天剩余时间里不再因为到期把这个词插回队列，所以不足一天也显示成「明天」。
-function visibleDayLabel(dueMs, nowMs = Date.now()) {
-  if (dueMs < startOfNextLocalDay(nowMs)) return '明天';
-  return dayLabel(dueMs, nowMs);
-}
+      function toFsrsCard(stored) {
+        if (stored.state === undefined || stored.state === null) {
+          return createEmptyCard(new Date());
+        }
+        return {
+          due: new Date(stored.due),
+          stability: stored.stability ?? 0,
+          difficulty: stored.difficulty ?? 0,
+          elapsed_days: stored.elapsed_days ?? 0,
+          scheduled_days: stored.scheduled_days ?? 0,
+          learning_steps: stored.learning_steps ?? 0,
+          reps: stored.reps ?? 0,
+          lapses: stored.lapses ?? 0,
+          state: stored.state,
+          last_review: stored.last_review ? new Date(stored.last_review) : null,
+        };
+      }
+      function fromFsrsCard(fsrsCard, original) {
+        return {
+          ...original,
+          due: fsrsCard.due.getTime(),
+          stability: fsrsCard.stability,
+          difficulty: fsrsCard.difficulty,
+          elapsed_days: fsrsCard.elapsed_days,
+          scheduled_days: fsrsCard.scheduled_days,
+          learning_steps: fsrsCard.learning_steps,
+          reps: fsrsCard.reps,
+          lapses: fsrsCard.lapses,
+          state: fsrsCard.state,
+          last_review: fsrsCard.last_review
+            ? fsrsCard.last_review.getTime()
+            : null,
+        };
+      }
+      function setDueAt(card, dueMs) {
+        card.due = dueMs;
+        card.scheduled_days = Math.max(0, (dueMs - Date.now()) / 86400000);
+      }
+      function previewItem(previews, rating) {
+        if (!previews) return null;
+        if (typeof previews.get === "function") {
+          return previews.get(rating) || previews.get(String(rating)) || null;
+        }
+        return previews[rating] || previews[String(rating)] || null;
+      }
+      function forecastDue(card, quality) {
+        const nowMs = Date.now();
+        const previews = scheduler.repeat(toFsrsCard(card), new Date(nowMs));
+        const item = previewItem(previews, quality);
+        if (!item || !item.card || !item.card.due) return null;
+        if (quality === 1) return startOfNextLocalDay(nowMs);
+        return item.card.due.getTime();
+      }
 
-function isNewCard(card) {
-  return card.state === undefined || card.state === null;
-}
-function isReviewCard(card) {
-  return !isNewCard(card);
-}
-function doneToday(card, today) {
-  return card.scheduledToday === today && card.firstRatedDay === today && !(card.againLeft > 0);
-}
-function showsToday(card, today = localDay()) {
-  if (card.showDay !== today) return 0;
-  return card.todayShows || 0;
-}
-function planToday(deck) {
-  const today = localDay();
-  const quota = getQuota();
-  const committed = deck.filter(c => c.scheduledToday === today);
-  const unfinished = committed.filter(c => !doneToday(c, today));
-  const slots = Math.max(0, quota - committed.length);
-  const dueReviews = deck
-    .filter(c => c.scheduledToday !== today && isReviewCard(c) && typeof c.due === 'number' && c.due <= Date.now())
-    .sort((a, b) => a.due - b.due);
-  const fresh = deck.filter(c => c.scheduledToday !== today && isNewCard(c));
-  const addReviews = dueReviews.slice(0, slots);
-  const addNew = fresh.slice(0, Math.max(0, slots - addReviews.length));
-  return { today, quota, committed, unfinished, dueReviews, fresh, addReviews, addNew, slots };
-}
+      let wakeLock = null;
+      async function keepAwake() {
+        if (!navigator.wakeLock) return;
+        try {
+          wakeLock = await navigator.wakeLock.request("screen");
+        } catch (e) {
+          wakeLock = null;
+        }
+      }
+      async function releaseAwake() {
+        if (!wakeLock) return;
+        try {
+          await wakeLock.release();
+        } catch (e) {}
+        wakeLock = null;
+      }
 
-function toFsrsCard(stored) {
-  if (stored.state === undefined || stored.state === null) {
-    return createEmptyCard(new Date());
-  }
-  return {
-    due: new Date(stored.due),
-    stability: stored.stability ?? 0,
-    difficulty: stored.difficulty ?? 0,
-    elapsed_days: stored.elapsed_days ?? 0,
-    scheduled_days: stored.scheduled_days ?? 0,
-    learning_steps: stored.learning_steps ?? 0,
-    reps: stored.reps ?? 0,
-    lapses: stored.lapses ?? 0,
-    state: stored.state,
-    last_review: stored.last_review ? new Date(stored.last_review) : null
-  };
-}
-function fromFsrsCard(fsrsCard, original) {
-  return {
-    ...original,
-    due: fsrsCard.due.getTime(),
-    stability: fsrsCard.stability,
-    difficulty: fsrsCard.difficulty,
-    elapsed_days: fsrsCard.elapsed_days,
-    scheduled_days: fsrsCard.scheduled_days,
-    learning_steps: fsrsCard.learning_steps,
-    reps: fsrsCard.reps,
-    lapses: fsrsCard.lapses,
-    state: fsrsCard.state,
-    last_review: fsrsCard.last_review ? fsrsCard.last_review.getTime() : null
-  };
-}
-function setDueAt(card, dueMs) {
-  card.due = dueMs;
-  card.scheduled_days = Math.max(0, (dueMs - Date.now()) / 86400000);
-}
-function previewItem(previews, rating) {
-  if (!previews) return null;
-  if (typeof previews.get === 'function') {
-    return previews.get(rating) || previews.get(String(rating)) || null;
-  }
-  return previews[rating] || previews[String(rating)] || null;
-}
-function forecastDue(card, quality) {
-  const nowMs = Date.now();
-  const previews = scheduler.repeat(toFsrsCard(card), new Date(nowMs));
-  const item = previewItem(previews, quality);
-  if (!item || !item.card || !item.card.due) return null;
-  if (quality === 1) return startOfNextLocalDay(nowMs);
-  return item.card.due.getTime();
-}
+      let pronounceToken = 0;
+      function speakFallback(text) {
+        if (!window.speechSynthesis) return;
+        const utter = new SpeechSynthesisUtterance(text);
+        const prefer = getAccent() === "uk" ? "en-GB" : "en-US";
+        const voices = window.speechSynthesis.getVoices();
+        const voice =
+          voices.find((item) => item.lang === prefer) ||
+          voices.find(
+            (item) => item.lang && item.lang.toLowerCase().startsWith("en"),
+          );
+        if (voice) utter.voice = voice;
+        utter.lang = prefer;
+        utter.rate = 0.9;
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(utter);
+      }
+      function pronounce(word) {
+        const text = (word || "").trim();
+        if (!text) return;
+        const token = ++pronounceToken;
+        if (window.speechSynthesis) window.speechSynthesis.cancel();
+        const audio = document.getElementById("pronounce-audio");
+        audio.pause();
+        const type = getAccent() === "uk" ? 1 : 2;
+        audio.onerror = () => {
+          if (token === pronounceToken) speakFallback(text);
+        };
+        audio.src =
+          "https://dict.youdao.com/dictvoice?audio=" +
+          encodeURIComponent(text) +
+          "&type=" +
+          type;
+        const played = audio.play();
+        if (played && typeof played.catch === "function") {
+          played.catch(() => {
+            if (token === pronounceToken) speakFallback(text);
+          });
+        }
+      }
+      function pronounceCurrent() {
+        const card = currentCards[currentIndex];
+        if (card) pronounce(card.word);
+      }
+      function stopPronounce() {
+        pronounceToken++;
+        const audio = document.getElementById("pronounce-audio");
+        audio.pause();
+        audio.removeAttribute("src");
+        if (window.speechSynthesis) window.speechSynthesis.cancel();
+      }
 
-let wakeLock = null;
-async function keepAwake() {
-  if (!navigator.wakeLock) return;
-  try {
-    wakeLock = await navigator.wakeLock.request('screen');
-  } catch (e) {
-    wakeLock = null;
-  }
-}
-async function releaseAwake() {
-  if (!wakeLock) return;
-  try { await wakeLock.release(); } catch (e) {}
-  wakeLock = null;
-}
+      function showHome() {
+        stopPronounce();
+        document.body.classList.remove("is-studying");
+        document.getElementById("home-view").classList.remove("hidden");
+        document.getElementById("import-view").classList.add("hidden");
+        document.getElementById("study-view").classList.add("hidden");
+        releaseAwake();
+        renderDecks();
+      }
+      function showImport() {
+        document.body.classList.remove("is-studying");
+        document.getElementById("home-view").classList.add("hidden");
+        document.getElementById("import-view").classList.remove("hidden");
+        document.getElementById("study-view").classList.add("hidden");
+        releaseAwake();
+      }
+      function showStudy() {
+        document.body.classList.add("is-studying");
+        document.getElementById("home-view").classList.add("hidden");
+        document.getElementById("import-view").classList.add("hidden");
+        document.getElementById("study-view").classList.remove("hidden");
+        keepAwake();
+      }
 
-let pronounceToken = 0;
-function speakFallback(text) {
-  if (!window.speechSynthesis) return;
-  const utter = new SpeechSynthesisUtterance(text);
-  const prefer = getAccent() === 'uk' ? 'en-GB' : 'en-US';
-  const voices = window.speechSynthesis.getVoices();
-  const voice = voices.find(item => item.lang === prefer)
-    || voices.find(item => item.lang && item.lang.toLowerCase().startsWith('en'));
-  if (voice) utter.voice = voice;
-  utter.lang = prefer;
-  utter.rate = 0.9;
-  window.speechSynthesis.cancel();
-  window.speechSynthesis.speak(utter);
-}
-function pronounce(word) {
-  const text = (word || '').trim();
-  if (!text) return;
-  const token = ++pronounceToken;
-  if (window.speechSynthesis) window.speechSynthesis.cancel();
-  const audio = document.getElementById('pronounce-audio');
-  audio.pause();
-  const type = getAccent() === 'uk' ? 1 : 2;
-  audio.onerror = () => {
-    if (token === pronounceToken) speakFallback(text);
-  };
-  audio.src = 'https://dict.youdao.com/dictvoice?audio=' + encodeURIComponent(text) + '&type=' + type;
-  const played = audio.play();
-  if (played && typeof played.catch === 'function') {
-    played.catch(() => {
-      if (token === pronounceToken) speakFallback(text);
-    });
-  }
-}
-function pronounceCurrent() {
-  const card = currentCards[currentIndex];
-  if (card) pronounce(card.word);
-}
-function stopPronounce() {
-  pronounceToken++;
-  const audio = document.getElementById('pronounce-audio');
-  audio.pause();
-  audio.removeAttribute('src');
-  if (window.speechSynthesis) window.speechSynthesis.cancel();
-}
+      function renderDecks() {
+        syncQuotaInput();
+        syncAccentButtons();
+        const list = document.getElementById("deck-list");
+        list.replaceChildren();
+        const names = Object.keys(data.decks);
+        if (names.length === 0) {
+          const p = document.createElement("p");
+          p.className = "empty-hint";
+          p.textContent = "暂无词库，点击下方导入 CSV";
+          list.appendChild(p);
+          return;
+        }
+        names.forEach((name) => {
+          const deck = data.decks[name];
+          const plan = planToday(deck);
+          const done = plan.committed.filter((c) =>
+            doneToday(c, plan.today),
+          ).length;
+          const entering =
+            plan.unfinished.length +
+            plan.addReviews.length +
+            plan.addNew.length;
+          const dueCount = deck.filter(
+            (c) =>
+              isReviewCard(c) &&
+              typeof c.due === "number" &&
+              c.due <= Date.now() &&
+              !doneToday(c, plan.today),
+          ).length;
+          const newCount = deck.filter((c) => isNewCard(c)).length;
 
-function showHome() {
-  stopPronounce();
-  document.body.classList.remove('is-studying');
-  document.getElementById('home-view').classList.remove('hidden');
-  document.getElementById('import-view').classList.add('hidden');
-  document.getElementById('study-view').classList.add('hidden');
-  releaseAwake();
-  renderDecks();
-}
-function showImport() {
-  document.body.classList.remove('is-studying');
-  document.getElementById('home-view').classList.add('hidden');
-  document.getElementById('import-view').classList.remove('hidden');
-  document.getElementById('study-view').classList.add('hidden');
-  releaseAwake();
-}
-function showStudy() {
-  document.body.classList.add('is-studying');
-  document.getElementById('home-view').classList.add('hidden');
-  document.getElementById('import-view').classList.add('hidden');
-  document.getElementById('study-view').classList.remove('hidden');
-  keepAwake();
-}
+          const row = document.createElement("div");
+          row.className = "deck-item";
+          const info = document.createElement("div");
+          const title = document.createElement("strong");
+          title.textContent = name;
+          const sub = document.createElement("div");
+          sub.className = "deck-sub";
+          sub.textContent =
+            deck.length + " 词 · 到期复习 " + dueCount + " · 未学 " + newCount;
+          const sub2 = document.createElement("div");
+          sub2.className = "deck-sub";
+          if (plan.unfinished.length > 0) {
+            sub2.textContent =
+              "今天已完成 " +
+              done +
+              " / " +
+              plan.quota +
+              " · 还有 " +
+              plan.unfinished.length +
+              " 个没背完";
+          } else if (entering > 0) {
+            sub2.textContent =
+              "今天可学 " +
+              entering +
+              "（复习 " +
+              plan.addReviews.length +
+              " · 新词 " +
+              plan.addNew.length +
+              "）";
+          } else if (done > 0) {
+            sub2.textContent = "今天 " + done + " 个已背完";
+          } else {
+            sub2.textContent = "今天没有要背的词";
+          }
+          info.append(title, sub, sub2);
 
-function renderDecks() {
-  syncQuotaInput();
-  syncAccentButtons();
-  const list = document.getElementById('deck-list');
-  list.replaceChildren();
-  const names = Object.keys(data.decks);
-  if (names.length === 0) {
-    const p = document.createElement('p');
-    p.className = 'empty-hint';
-    p.textContent = '暂无词库，点击下方导入 CSV';
-    list.appendChild(p);
-    return;
-  }
-  names.forEach(name => {
-    const deck = data.decks[name];
-    const plan = planToday(deck);
-    const done = plan.committed.filter(c => doneToday(c, plan.today)).length;
-    const entering = plan.unfinished.length + plan.addReviews.length + plan.addNew.length;
-    const dueCount = deck.filter(c => isReviewCard(c) && typeof c.due === 'number' && c.due <= Date.now() && !doneToday(c, plan.today)).length;
-    const newCount = deck.filter(c => isNewCard(c)).length;
+          const actions = document.createElement("div");
+          const studyBtn = document.createElement("button");
+          studyBtn.type = "button";
+          studyBtn.textContent = plan.unfinished.length > 0 ? "继续" : "学习";
+          studyBtn.disabled = entering === 0;
+          studyBtn.addEventListener("click", () => startStudy(name));
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "secondary";
+          delBtn.textContent = "删除";
+          delBtn.addEventListener("click", () => deleteDeck(name));
+          actions.append(studyBtn, delBtn);
+          row.append(info, actions);
+          list.appendChild(row);
+        });
+      }
 
-    const row = document.createElement('div');
-    row.className = 'deck-item';
-    const info = document.createElement('div');
-    const title = document.createElement('strong');
-    title.textContent = name;
-    const sub = document.createElement('div');
-    sub.className = 'deck-sub';
-    sub.textContent = deck.length + ' 词 · 到期复习 ' + dueCount + ' · 未学 ' + newCount;
-    const sub2 = document.createElement('div');
-    sub2.className = 'deck-sub';
-    if (plan.unfinished.length > 0) {
-      sub2.textContent = '今天已完成 ' + done + ' / ' + plan.quota + ' · 还有 ' + plan.unfinished.length + ' 个没背完';
-    } else if (entering > 0) {
-      sub2.textContent = '今天可学 ' + entering + '（复习 ' + plan.addReviews.length + ' · 新词 ' + plan.addNew.length + '）';
-    } else if (done > 0) {
-      sub2.textContent = '今天 ' + done + ' 个已背完';
-    } else {
-      sub2.textContent = '今天没有要背的词';
-    }
-    info.append(title, sub, sub2);
-
-    const actions = document.createElement('div');
-    const studyBtn = document.createElement('button');
-    studyBtn.type = 'button';
-    studyBtn.textContent = plan.unfinished.length > 0 ? '继续' : '学习';
-    studyBtn.disabled = entering === 0;
-    studyBtn.addEventListener('click', () => startStudy(name));
-    const delBtn = document.createElement('button');
-    delBtn.type = 'button';
-    delBtn.className = 'secondary';
-    delBtn.textContent = '删除';
-    delBtn.addEventListener('click', () => deleteDeck(name));
-    actions.append(studyBtn, delBtn);
-    row.append(info, actions);
-    list.appendChild(row);
-  });
-}
-
-function cardPhonetic(card) {
-  if (getAccent() === 'us' && card.phoneticUs) return card.phoneticUs;
-  if (card.phoneticUk) return card.phoneticUk;
-  return card.phonetic || card.phoneticUs || '';
-}
-function parseCsv(text) {
-  const rows = [];
-  let row = [];
-  let cell = '';
-  let inQuotes = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (inQuotes) {
-      if (ch === '"') {
-        if (text[i + 1] === '"') {
-          cell += '"';
+      function cardPhonetic(card) {
+        if (getAccent() === "us" && card.phoneticUs) return card.phoneticUs;
+        if (card.phoneticUk) return card.phoneticUk;
+        return card.phonetic || card.phoneticUs || "";
+      }
+      function parseCsv(text) {
+        const rows = [];
+        let row = [];
+        let cell = "";
+        let inQuotes = false;
+        for (let i = 0; i < text.length; i++) {
+          const ch = text[i];
+          if (inQuotes) {
+            if (ch === '"') {
+              if (text[i + 1] === '"') {
+                cell += '"';
+                i++;
+              } else {
+                inQuotes = false;
+              }
+            } else {
+              cell += ch;
+            }
+          } else if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ",") {
+            row.push(cell.trim());
+            cell = "";
+          } else if (ch === "\n") {
+            row.push(cell.trim());
+            if (row.some((part) => part)) rows.push(row);
+            row = [];
+            cell = "";
+          } else if (ch !== "\r") {
+            cell += ch;
+          }
+        }
+        if (cell.length || row.length) {
+          row.push(cell.trim());
+          if (row.some((part) => part)) rows.push(row);
+        }
+        return rows;
+      }
+      function cardsFromCsv(text) {
+        const rows = parseCsv(text);
+        if (rows.length === 0) return [];
+        const header = rows[0].map((part) => part.toLowerCase());
+        const hasAccentColumns =
+          header.some((part) => part.includes("英音")) &&
+          header.some((part) => part.includes("美音"));
+        const start = header.some(
+          (part) =>
+            part.includes("word") ||
+            part.includes("单词") ||
+            part.includes("term"),
+        )
+          ? 1
+          : 0;
+        const cards = [];
+        for (let i = start; i < rows.length; i++) {
+          const parts = rows[i];
+          if (!parts[0]) continue;
+          if (hasAccentColumns) {
+            cards.push({
+              id:
+                Date.now() +
+                "-" +
+                i +
+                "-" +
+                Math.random().toString(16).slice(2),
+              word: parts[0],
+              phoneticUk: parts[1] || "",
+              phoneticUs: parts[2] || "",
+              phonetic: parts[1] || parts[2] || "",
+              meaning: parts[3] || "",
+            });
+          } else if (parts.length >= 2) {
+            cards.push({
+              id:
+                Date.now() +
+                "-" +
+                i +
+                "-" +
+                Math.random().toString(16).slice(2),
+              word: parts[0],
+              meaning: parts[1] || "",
+              phonetic: parts[2] || "",
+              example: parts[3] || "",
+            });
+          }
+        }
+        return cards;
+      }
+      function addDeck(deckName, cards) {
+        let finalName = deckName;
+        let i = 1;
+        while (data.decks[finalName]) {
+          finalName = deckName + " (" + i + ")";
           i++;
+        }
+        data.decks[finalName] = cards;
+        saveData();
+        return finalName;
+      }
+      async function importBuiltin() {
+        const select = document.getElementById("builtin-deck");
+        const file = select.value;
+        const deckName = select.options[select.selectedIndex].textContent;
+        if (
+          data.decks[deckName] &&
+          !confirm(
+            "「" +
+              deckName +
+              "」已经在词库里，学习进度也还在。再加入一份新的？",
+          )
+        )
+          return;
+        const button = document.querySelector(".home-actions button");
+        button.disabled = true;
+        try {
+          const response = await fetch(encodeURI(file));
+          if (!response.ok) throw new Error("status " + response.status);
+          const cards = cardsFromCsv(await response.text());
+          if (cards.length === 0) throw new Error("empty");
+          const finalName = addDeck(deckName, cards);
+          alert("已加入 " + cards.length + " 个单词到「" + finalName + "」");
+          showHome();
+        } catch (e) {
+          alert(
+            "读不到词表。请把 CSV 和 index.html 放在仓库的同一层，并用网址打开这个页面。",
+          );
+        } finally {
+          button.disabled = false;
+        }
+      }
+      function importCSV() {
+        const fileInput = document.getElementById("csv-file");
+        const nameInput = document.getElementById("deck-name");
+        if (!fileInput.files.length) {
+          alert("请选择文件");
+          return;
+        }
+        const file = fileInput.files[0];
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const cards = cardsFromCsv(e.target.result);
+          if (cards.length === 0) {
+            alert("未解析到有效词汇");
+            return;
+          }
+
+          const deckName =
+            nameInput.value.trim() ||
+            file.name.replace(/\.[^.]+$/, "") ||
+            "导入词库";
+          const finalName = addDeck(deckName, cards);
+          alert("成功导入 " + cards.length + " 个单词到「" + finalName + "」");
+          fileInput.value = "";
+          nameInput.value = "";
+          showHome();
+        };
+        reader.readAsText(file, "UTF-8");
+      }
+
+      function deleteDeck(name) {
+        if (!confirm("删除词库「" + name + "」？")) return;
+        delete data.decks[name];
+        saveData();
+        renderDecks();
+      }
+
+      function shuffle(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = arr[i];
+          arr[i] = arr[j];
+          arr[j] = tmp;
+        }
+        return arr;
+      }
+
+      function startStudy(name) {
+        const deck = data.decks[name] || [];
+        const plan = planToday(deck);
+        const queue = plan.unfinished.concat(plan.addReviews, plan.addNew);
+        if (queue.length === 0) {
+          alert("今天的学习量已经完成，或没有待学的单词");
+          return;
+        }
+        plan.addReviews.concat(plan.addNew).forEach((card) => {
+          card.scheduledToday = plan.today;
+          if (!(card.againLeft > 0)) card.againLeft = 0;
+        });
+        saveData();
+
+        currentDeck = name;
+        currentCards = shuffle(queue);
+        currentIndex = 0;
+        finishedCount = 0;
+        document.getElementById("study-title").textContent = name;
+        showStudy();
+        showCard();
+      }
+
+      function showCard() {
+        if (currentIndex >= currentCards.length) {
+          alert("今天这一轮背完了，完成 " + finishedCount + " 个词。");
+          showHome();
+          return;
+        }
+        const card = currentCards[currentIndex];
+        document.getElementById("word-display").textContent = card.word;
+        const meaningEl = document.getElementById("meaning-display");
+        meaningEl.replaceChildren();
+        const phoneticText = cardPhonetic(card);
+        if (phoneticText) {
+          const phonetic = document.createElement("div");
+          phonetic.className = "phonetic";
+          phonetic.textContent = phoneticText;
+          meaningEl.appendChild(phonetic);
+        }
+        const meaning = document.createElement("div");
+        meaning.textContent = card.meaning || "";
+        meaningEl.appendChild(meaning);
+        if (card.example) {
+          const example = document.createElement("div");
+          example.className = "example";
+          example.textContent = card.example;
+          meaningEl.appendChild(example);
+        }
+        document.getElementById("study-card").classList.remove("show-meaning");
+        document.getElementById("rating-buttons").style.display = "none";
+        document.getElementById("speak-btn").hidden = false;
+        pronounce(card.word);
+        const buttons = document.querySelectorAll("#rating-buttons button");
+        buttons.forEach((btn, i) => {
+          btn.textContent = RATING_LABELS[i];
+        });
+        updateProgress();
+      }
+
+      function toggleMeaning() {
+        const cardEl = document.getElementById("study-card");
+        if (cardEl.classList.contains("show-meaning")) return;
+        cardEl.classList.add("show-meaning");
+        document.getElementById("rating-buttons").style.display = "grid";
+      }
+
+      function writeBack(updated) {
+        const deck = data.decks[currentDeck];
+        const idx = deck.findIndex((c) => c.id === updated.id);
+        if (idx !== -1) deck[idx] = updated;
+        for (let i = 0; i < currentCards.length; i++) {
+          if (currentCards[i].id === updated.id) currentCards[i] = updated;
+        }
+        return updated;
+      }
+      function requeue(card) {
+        for (let i = currentIndex + 1; i < currentCards.length; ) {
+          if (currentCards[i].id === card.id) currentCards.splice(i, 1);
+          else i++;
+        }
+        let insertAt = currentIndex + 1 + REQUEUE_GAP;
+        if (insertAt > currentCards.length) insertAt = currentCards.length;
+        currentCards.splice(insertAt, 0, card);
+      }
+      function bumpShows(card, today) {
+        if (card.showDay !== today) {
+          card.showDay = today;
+          card.todayShows = 0;
+        }
+        card.todayShows = (card.todayShows || 0) + 1;
+        return card.todayShows;
+      }
+
+      function rate(quality) {
+        const cardEl = document.getElementById("study-card");
+        if (!cardEl.classList.contains("show-meaning")) return;
+        const card = currentCards[currentIndex];
+        if (!card) return;
+        cardEl.classList.remove("show-meaning");
+        document.getElementById("rating-buttons").style.display = "none";
+
+        const today = localDay();
+        const shows = bumpShows(card, today);
+        const canRepeat = shows < MAX_SHOWS;
+        const first = card.firstRatedDay !== today;
+        let updated = card;
+
+        if (first) {
+          const now = new Date();
+          const result = scheduler.next(toFsrsCard(card), now, quality);
+          updated = fromFsrsCard(result.card, card);
+          updated.firstRatedDay = today;
+          updated.scheduledToday = card.scheduledToday || today;
+          updated.showDay = today;
+          updated.todayShows = shows;
+          if (quality === 1) {
+            // 不认识：长期计划固定到明天，当天再出现一次。
+            setDueAt(updated, startOfNextLocalDay(now.getTime()));
+            updated.againLeft = canRepeat ? 1 : 0;
+          } else if (quality === 2) {
+            updated.againLeft = canRepeat ? 1 : 0;
+          } else {
+            updated.againLeft = 0;
+          }
+          updated = writeBack(updated);
         } else {
-          inQuotes = false;
+          card.againLeft = quality < 3 && canRepeat ? 1 : 0;
+          updated = card;
         }
-      } else {
-        cell += ch;
+
+        if (updated.againLeft > 0) requeue(updated);
+        else finishedCount++;
+        saveData();
+        currentIndex++;
+        showCard();
       }
-    } else if (ch === '"') {
-      inQuotes = true;
-    } else if (ch === ',') {
-      row.push(cell.trim());
-      cell = '';
-    } else if (ch === '\n') {
-      row.push(cell.trim());
-      if (row.some(part => part)) rows.push(row);
-      row = [];
-      cell = '';
-    } else if (ch !== '\r') {
-      cell += ch;
-    }
-  }
-  if (cell.length || row.length) {
-    row.push(cell.trim());
-    if (row.some(part => part)) rows.push(row);
-  }
-  return rows;
-}
-function cardsFromCsv(text) {
-  const rows = parseCsv(text);
-  if (rows.length === 0) return [];
-  const header = rows[0].map(part => part.toLowerCase());
-  const hasAccentColumns = header.some(part => part.includes('英音')) && header.some(part => part.includes('美音'));
-  const start = header.some(part => part.includes('word') || part.includes('单词') || part.includes('term')) ? 1 : 0;
-  const cards = [];
-  for (let i = start; i < rows.length; i++) {
-    const parts = rows[i];
-    if (!parts[0]) continue;
-    if (hasAccentColumns) {
-      cards.push({
-        id: Date.now() + '-' + i + '-' + Math.random().toString(16).slice(2),
-        word: parts[0],
-        phoneticUk: parts[1] || '',
-        phoneticUs: parts[2] || '',
-        phonetic: parts[1] || parts[2] || '',
-        meaning: parts[3] || ''
-      });
-    } else if (parts.length >= 2) {
-      cards.push({
-        id: Date.now() + '-' + i + '-' + Math.random().toString(16).slice(2),
-        word: parts[0],
-        meaning: parts[1] || '',
-        phonetic: parts[2] || '',
-        example: parts[3] || ''
-      });
-    }
-  }
-  return cards;
-}
-function addDeck(deckName, cards) {
-  let finalName = deckName;
-  let i = 1;
-  while (data.decks[finalName]) {
-    finalName = deckName + ' (' + i + ')';
-    i++;
-  }
-  data.decks[finalName] = cards;
-  saveData();
-  return finalName;
-}
-async function importBuiltin() {
-  const select = document.getElementById('builtin-deck');
-  const file = select.value;
-  const deckName = select.options[select.selectedIndex].textContent;
-  if (data.decks[deckName] && !confirm('「' + deckName + '」已经在词库里，学习进度也还在。再加入一份新的？')) return;
-  const button = document.querySelector('.home-actions button');
-  button.disabled = true;
-  try {
-    const response = await fetch(encodeURI(file));
-    if (!response.ok) throw new Error('status ' + response.status);
-    const cards = cardsFromCsv(await response.text());
-    if (cards.length === 0) throw new Error('empty');
-    const finalName = addDeck(deckName, cards);
-    alert('已加入 ' + cards.length + ' 个单词到「' + finalName + '」');
-    showHome();
-  } catch (e) {
-    alert('读不到词表。请把 CSV 和 index.html 放在仓库的同一层，并用网址打开这个页面。');
-  } finally {
-    button.disabled = false;
-  }
-}
-function importCSV() {
-  const fileInput = document.getElementById('csv-file');
-  const nameInput = document.getElementById('deck-name');
-  if (!fileInput.files.length) {
-    alert('请选择文件');
-    return;
-  }
-  const file = fileInput.files[0];
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    const cards = cardsFromCsv(e.target.result);
-    if (cards.length === 0) { alert('未解析到有效词汇'); return; }
 
-    const deckName = nameInput.value.trim() || file.name.replace(/\.[^.]+$/, '') || '导入词库';
-    const finalName = addDeck(deckName, cards);
-    alert('成功导入 ' + cards.length + ' 个单词到「' + finalName + '」');
-    fileInput.value = '';
-    nameInput.value = '';
-    showHome();
-  };
-  reader.readAsText(file, 'UTF-8');
-}
-
-function deleteDeck(name) {
-  if (!confirm('删除词库「' + name + '」？')) return;
-  delete data.decks[name];
-  saveData();
-  renderDecks();
-}
-
-function shuffle(arr) {
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    const tmp = arr[i];
-    arr[i] = arr[j];
-    arr[j] = tmp;
-  }
-  return arr;
-}
-
-function startStudy(name) {
-  const deck = data.decks[name] || [];
-  const plan = planToday(deck);
-  const queue = plan.unfinished.concat(plan.addReviews, plan.addNew);
-  if (queue.length === 0) {
-    alert('今天的学习量已经完成，或没有待学的单词');
-    return;
-  }
-  plan.addReviews.concat(plan.addNew).forEach(card => {
-    card.scheduledToday = plan.today;
-    if (!(card.againLeft > 0)) card.againLeft = 0;
-  });
-  saveData();
-
-  currentDeck = name;
-  currentCards = shuffle(queue);
-  currentIndex = 0;
-  finishedCount = 0;
-  document.getElementById('study-title').textContent = name;
-  showStudy();
-  showCard();
-}
-
-function showCard() {
-  if (currentIndex >= currentCards.length) {
-    alert('今天这一轮背完了，完成 ' + finishedCount + ' 个词。');
-    showHome();
-    return;
-  }
-  const card = currentCards[currentIndex];
-  document.getElementById('word-display').textContent = card.word;
-  const meaningEl = document.getElementById('meaning-display');
-  meaningEl.replaceChildren();
-  const phoneticText = cardPhonetic(card);
-  if (phoneticText) {
-    const phonetic = document.createElement('div');
-    phonetic.className = 'phonetic';
-    phonetic.textContent = phoneticText;
-    meaningEl.appendChild(phonetic);
-  }
-  const meaning = document.createElement('div');
-  meaning.textContent = card.meaning || '';
-  meaningEl.appendChild(meaning);
-  if (card.example) {
-    const example = document.createElement('div');
-    example.className = 'example';
-    example.textContent = card.example;
-    meaningEl.appendChild(example);
-  }
-  document.getElementById('study-card').classList.remove('show-meaning');
-  document.getElementById('rating-buttons').style.display = 'none';
-  document.getElementById('speak-btn').hidden = false;
-  pronounce(card.word);
-  const buttons = document.querySelectorAll('#rating-buttons button');
-  buttons.forEach((btn, i) => { btn.textContent = RATING_LABELS[i]; });
-  updateProgress();
-}
-
-function toggleMeaning() {
-  const cardEl = document.getElementById('study-card');
-  if (cardEl.classList.contains('show-meaning')) return;
-  cardEl.classList.add('show-meaning');
-  document.getElementById('rating-buttons').style.display = 'grid';
-}
-
-function writeBack(updated) {
-  const deck = data.decks[currentDeck];
-  const idx = deck.findIndex(c => c.id === updated.id);
-  if (idx !== -1) deck[idx] = updated;
-  for (let i = 0; i < currentCards.length; i++) {
-    if (currentCards[i].id === updated.id) currentCards[i] = updated;
-  }
-  return updated;
-}
-function requeue(card) {
-  for (let i = currentIndex + 1; i < currentCards.length;) {
-    if (currentCards[i].id === card.id) currentCards.splice(i, 1);
-    else i++;
-  }
-  let insertAt = currentIndex + 1 + REQUEUE_GAP;
-  if (insertAt > currentCards.length) insertAt = currentCards.length;
-  currentCards.splice(insertAt, 0, card);
-}
-function bumpShows(card, today) {
-  if (card.showDay !== today) {
-    card.showDay = today;
-    card.todayShows = 0;
-  }
-  card.todayShows = (card.todayShows || 0) + 1;
-  return card.todayShows;
-}
-
-function rate(quality) {
-  const cardEl = document.getElementById('study-card');
-  if (!cardEl.classList.contains('show-meaning')) return;
-  const card = currentCards[currentIndex];
-  if (!card) return;
-  cardEl.classList.remove('show-meaning');
-  document.getElementById('rating-buttons').style.display = 'none';
-
-  const today = localDay();
-  const shows = bumpShows(card, today);
-  const canRepeat = shows < MAX_SHOWS;
-  const first = card.firstRatedDay !== today;
-  let updated = card;
-
-  if (first) {
-    const now = new Date();
-    const result = scheduler.next(toFsrsCard(card), now, quality);
-    updated = fromFsrsCard(result.card, card);
-    updated.firstRatedDay = today;
-    updated.scheduledToday = card.scheduledToday || today;
-    updated.showDay = today;
-    updated.todayShows = shows;
-    if (quality === 1) {
-      // 不认识：长期计划固定到明天，当天再出现一次。
-      setDueAt(updated, startOfNextLocalDay(now.getTime()));
-      updated.againLeft = canRepeat ? 1 : 0;
-    } else if (quality === 2) {
-      updated.againLeft = canRepeat ? 1 : 0;
-    } else {
-      updated.againLeft = 0;
-    }
-    updated = writeBack(updated);
-  } else {
-    card.againLeft = (quality < 3 && canRepeat) ? 1 : 0;
-    updated = card;
-  }
-
-  if (updated.againLeft > 0) requeue(updated);
-  else finishedCount++;
-  saveData();
-  currentIndex++;
-  showCard();
-}
-
-function updateProgress() {
-  const left = Math.max(currentCards.length - currentIndex, 0);
-  const total = finishedCount + left;
-  const pct = total ? Math.round((finishedCount / total) * 100) : 0;
-  document.getElementById('progress-bar').style.width = pct + '%';
-}
-
-function endStudy() {
-  if (!confirm('结束本次学习？进度已保存。')) return;
-  showHome();
-}
-
-async function exportBackup() {
-  const payload = JSON.stringify({ exportedAt: new Date().toISOString(), decks: data.decks, settings: data.settings });
-  const name = '背单词备份-' + localDay() + '.json';
-  const file = new File([payload], name, { type: 'application/json' });
-  try {
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], title: '背单词备份' });
-      return;
-    }
-  } catch (e) {
-    if (e && e.name === 'AbortError') return;
-  }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-}
-function pickBackup() {
-  document.getElementById('backup-file').click();
-}
-function importBackup(input) {
-  const file = input.files && input.files[0];
-  input.value = '';
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      const parsed = JSON.parse(reader.result);
-      if (!parsed || typeof parsed.decks !== 'object' || parsed.decks === null || Array.isArray(parsed.decks)) {
-        alert('这个文件不是背单词备份');
-        return;
+      function updateProgress() {
+        const left = Math.max(currentCards.length - currentIndex, 0);
+        const total = finishedCount + left;
+        const pct = total ? Math.round((finishedCount / total) * 100) : 0;
+        document.getElementById("progress-bar").style.width = pct + "%";
       }
-      if (!confirm('用这份备份覆盖这台手机上的词库和进度？')) return;
-      const quota = parsed.settings && parsed.settings.dailyQuota;
-      data = {
-        decks: parsed.decks,
-        settings: {
-          dailyQuota: typeof quota === 'number' ? Math.min(300, Math.max(1, Math.floor(quota))) : getQuota(),
-          accent: parsed.settings && parsed.settings.accent === 'us' ? 'us' : getAccent()
+
+      function endStudy() {
+        if (!confirm("结束本次学习？进度已保存。")) return;
+        showHome();
+      }
+
+      async function exportBackup() {
+        const payload = JSON.stringify({
+          exportedAt: new Date().toISOString(),
+          decks: data.decks,
+          settings: data.settings,
+        });
+        const name = "背单词备份-" + localDay() + ".json";
+        const file = new File([payload], name, { type: "application/json" });
+        try {
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: "背单词备份" });
+            return;
+          }
+        } catch (e) {
+          if (e && e.name === "AbortError") return;
         }
-      };
-      saveData();
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(
+          new Blob([payload], { type: "application/json" }),
+        );
+        a.download = name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      }
+      function pickBackup() {
+        document.getElementById("backup-file").click();
+      }
+      function importBackup(input) {
+        const file = input.files && input.files[0];
+        input.value = "";
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            if (
+              !parsed ||
+              typeof parsed.decks !== "object" ||
+              parsed.decks === null ||
+              Array.isArray(parsed.decks)
+            ) {
+              alert("这个文件不是背单词备份");
+              return;
+            }
+            if (!confirm("用这份备份覆盖这台手机上的词库和进度？")) return;
+            const quota = parsed.settings && parsed.settings.dailyQuota;
+            data = {
+              decks: parsed.decks,
+              settings: {
+                dailyQuota:
+                  typeof quota === "number"
+                    ? Math.min(300, Math.max(1, Math.floor(quota)))
+                    : getQuota(),
+                accent:
+                  parsed.settings && parsed.settings.accent === "us"
+                    ? "us"
+                    : getAccent(),
+              },
+            };
+            saveData();
+            showHome();
+            alert("已恢复备份");
+          } catch (e) {
+            alert("无法读取这个文件");
+          }
+        };
+        reader.readAsText(file, "UTF-8");
+      }
+
+      document
+        .getElementById("daily-quota")
+        .addEventListener("change", onQuotaChange);
+      if (window.speechSynthesis) window.speechSynthesis.getVoices();
+      document.addEventListener("visibilitychange", () => {
+        if (
+          document.visibilityState === "visible" &&
+          document.body.classList.contains("is-studying")
+        )
+          keepAwake();
+      });
       showHome();
-      alert('已恢复备份');
-    } catch (e) {
-      alert('无法读取这个文件');
-    }
-  };
-  reader.readAsText(file, 'UTF-8');
-}
-
-document.getElementById('daily-quota').addEventListener('change', onQuotaChange);
-if (window.speechSynthesis) window.speechSynthesis.getVoices();
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && document.body.classList.contains('is-studying')) keepAwake();
-});
-showHome();
-</script>
-</body>
+    </script>
+  </body>
 </html>
